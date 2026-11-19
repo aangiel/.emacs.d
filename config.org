@@ -1,0 +1,174 @@
+#+title: Emacs Configuration
+#+author: Artur Angiel
+#+email: arturangiel@gmail.com
+#+date: <2026-11-19 Thu>
+#+lang: en
+
+* Intro
+
+I decided to use Org-mode based config, because I think it's great during
+creating at all - it helps to reason about the "why" I did it like that.
+
+Another reason is the future - easier to remind what happens, why I included
+specific library and to list keyboard shortcuts I find useful for me.
+
+** init.el
+
+  #+begin_src emacs-lisp :tangle init.el
+    ;;; init.el --- Main Emacs config -*-  no-byte-compile: t; lexical-binding: t -*-
+
+    ;;; Commentary:
+    ;;; Don't edit manually!
+
+    ;;; Code:
+
+    (require 'org)
+    (org-babel-load-file
+     (concat (expand-file-name user-emacs-directory) "config.org"))
+
+    ;;; init.el ends here
+  #+end_src
+
+  First of all, I want to disable byte compilation, to always load fresh
+  configuration.
+
+  Then, I want to enable lexical-binding, to prevent unnecessary warnings.
+
+  Config also needs to contain sections Commentary and Code required by checkers.
+  It also has to have ending line appended [[finishing][at the end]] of the config.
+
+  #+begin_src emacs-lisp
+    ;;; config.el --- Main Emacs config -*-  no-byte-compile: t; lexical-binding: t -*-
+
+    ;;; Commentary:
+    ;;; Tangled from config.org - do not edit manually.
+    ;;; Instead edit config.org and invoke M-x reload-config
+
+    ;;; Code:
+#+end_src
+
+* Custom utils
+
+** Comment macro borrowed from Clojure
+
+#+begin_src emacs-lisp
+  (defmacro comment (&rest _args)
+    "Borrowed from Clojure, this macro is used to comment out code."
+    nil)
+#+end_src
+
+** OS dependent macro
+
+It runs the body when `uname -s` equals given string.
+
+From manual:
+
+#+begin_example
+UNAME(1)                    General Commands Manual                   UNAME(1)
+
+NAME
+     uname – display information about the system
+
+SYNOPSIS
+     uname [-amnoprsv]
+
+DESCRIPTION
+
+[...]
+
+     -s      Write the name of the operating system implementation to standard
+             output.
+
+[...]
+
+ macOS 27.2                   November 13, 2020                      UNAME(1)
+#+end_example
+
+#+begin_src emacs-lisp
+  (defmacro aangiel/osp (system &rest body)
+    "Run BODY if the current operating system matches SYSTEM.
+  \(as returned by 'uname -s')."
+    `(when (string-equal ,system (car (process-lines "uname" "-s")))
+       ,@body))
+#+end_src
+
+** Killing all buffers
+
+It doesn't ask unnecessary questions
+
+#+begin_src emacs-lisp
+  (defun kill-all-buffers ()
+    "Kills all buffers without asking."
+    (interactive)
+    (kill-matching-buffers-no-ask ".*"))
+#+end_src
+
+* Sanemacs
+
+Before doing Emacs configuration through Org, I was using [[https://sanemacs.com][Sanemacs]] and then
+disabling / reconfiguring options I didn't want.
+
+In current version I'll just take parts of that.
+
+** TODO Performance                                                :sanemacs:
+
+Copied as-is from Sanemacs, but I have to check it why this is like that
+
+#+begin_src emacs-lisp
+  (setq gc-cons-threshold 100000000)
+  (setq read-process-output-max (* 1024 1024)) ;; 1mb
+
+  (add-hook 'after-init-hook #'(lambda ()
+  			       ;; restore after startup
+                                 (setq gc-cons-threshold 800000)))
+#+end_src
+
+** Reload config
+
+Taken from the very end of Sanemacs
+
+#+begin_src emacs-lisp
+  (defun reload-config ()
+    (interactive)
+    (load-file (expand-file-name "init.el" user-emacs-directory)))
+#+end_src
+
+* Look and Feel
+
+** Coding
+
+#+begin_src emacs-lisp
+  (global-display-line-numbers-mode)
+#+end_src
+
+** Font
+
+[[https://web.archive.org/web/20261119114543/https://www.jetbrains.com/lp/mono/][JetBrains Mono]] without ligatures, because I don't like them. I have to see
+every visible character.
+
+#+begin_src emacs-lisp
+  (set-face-attribute 'default nil :height 180 :family "JetBrains Mono")
+#+end_src
+
+** Theme
+
+Dark one, because it doesn't cause pain to my eyes.
+
+#+begin_src emacs-lisp
+  (load-theme 'modus-vivendi) ; manoj-dark, misterioso, modus-vivendi-tritanopia, tango-dark, wheatgrass
+#+end_src
+
+* <<finishing>>Finishing
+
+** Starting server
+
+  #+begin_src emacs-lisp
+    (server-start)
+  #+end_src
+
+** Satisfying checkers
+
+   #+begin_src emacs-lisp
+     ;;; config.el ends here
+   #+end_src
+
