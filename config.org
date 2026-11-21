@@ -1,10 +1,19 @@
-#+title: Emacs Configuration
+#+title:  Emacs Configuration
 #+author: Artur Angiel
-#+email: arturangiel@gmail.com
-#+date: <2026-11-19 Thu>
-#+lang: en
+#+email:  arturangiel@gmail.com
+#+date:   <2026-11-19 Thu>
+#+lang:   en
+
+* Early init
+
+#+begin_src emacs-lisp :tangle early-init.el
+  ;;; -*- lexical-binding: t -*-
+
+  (setenv "MACOSX_DEPLOYMENT_TARGET" "27.0")
+#+end_src
 
 * Intro
+
 
 I decided to use Org-mode based config, because I think it's great during
 creating at all - it helps to reason about the "why" I did it like that.
@@ -45,6 +54,18 @@ specific library and to list keyboard shortcuts I find useful for me.
     ;;; Instead edit config.org and invoke M-x reload-config
 
     ;;; Code:
+    
+  #+end_src
+    
+** org-babel
+
+#+begin_src emacs-lisp
+  (org-babel-do-load-languages
+      'org-babel-load-languages
+      '((js . t)
+        (shell . t)
+        (lisp . t)
+        (emacs-lisp . t)))
 #+end_src
 
 * Custom utils
@@ -63,6 +84,11 @@ It runs the body when `uname -s` equals given string.
 
 From manual:
 
+#+begin_src shell :results output verbatim
+  man uname | col -bx
+#+end_src
+
+
 #+begin_example
 UNAME(1)                    General Commands Manual                   UNAME(1)
 
@@ -78,7 +104,7 @@ DESCRIPTION
 
      -s      Write the name of the operating system implementation to standard
              output.
-
+             
 [...]
 
  macOS 27.2                   November 13, 2020                      UNAME(1)
@@ -133,12 +159,72 @@ Taken from the very end of Sanemacs
     (load-file (expand-file-name "init.el" user-emacs-directory)))
 #+end_src
 
+** Disable bars
+
+#+begin_src emacs-lisp
+  (if (fboundp 'menu-bar-mode)
+      (menu-bar-mode -1))
+  (if (fboundp 'tool-bar-mode)
+      (tool-bar-mode -1))
+  (if (fboundp 'scroll-bar-mode)
+      (scroll-bar-mode -1))
+#+end_src
+
+** Packages
+
+*** package.el
+
+#+begin_src emacs-lisp
+  (require 'package)
+  (setq package-enable-at-startup nil)
+  (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/"))
+  (unless package--initialized (package-initialize))
+#+end_src
+
+*** use-package
+
+#+begin_src emacs-lisp
+  (unless (package-installed-p 'use-package)
+    (package-refresh-contents)
+    (package-install 'use-package))
+  (eval-when-compile
+    (require 'use-package))
+  (setq use-package-always-ensure t)
+#+end_src
+
+* Packages
+
+** htmlize
+
+For colored code output in HTML exported .org files
+
+#+begin_src emacs-lisp
+  (use-package htmlize)
+#+end_src
+
+** inhibit-mouse
+
+#+begin_src emacs-lisp
+  (use-package inhibit-mouse
+    :custom
+    (inhibit-mouse-adjust-mouse-highlight t)
+    (inhibit-mouse-adjust-show-help-function t)
+    :init
+    (if (daemonp)
+        (add-hook 'server-after-make-frame-hook #'inhibit-mouse-mode)
+      (inhibit-mouse-mode 1)))
+#+end_src
+
 * Look and Feel
 
 ** Coding
 
 #+begin_src emacs-lisp
   (global-display-line-numbers-mode)
+
+  (setopt display-fill-column-indicator-column 79)
+  (global-display-fill-column-indicator-mode)
+  (setq column-number-mode t)
 #+end_src
 
 ** Font
@@ -147,7 +233,7 @@ Taken from the very end of Sanemacs
 every visible character.
 
 #+begin_src emacs-lisp
-  (set-face-attribute 'default nil :height 180 :family "JetBrains Mono")
+  (set-face-attribute 'default nil :height 150 :family "JetBrains Mono")
 #+end_src
 
 ** Theme
@@ -158,7 +244,104 @@ Dark one, because it doesn't cause pain to my eyes.
   (load-theme 'modus-vivendi) ; manoj-dark, misterioso, modus-vivendi-tritanopia, tango-dark, wheatgrass
 #+end_src
 
-* <<finishing>>Finishing
+** Layout
+
+I just want to have two windows, split vertically and everything opened
+in current window. That's probably the easiest way to deal with anything.
+
+#+begin_src emacs-lisp
+  (delete-other-windows)
+  (split-window-horizontally)
+  (setq display-buffer-alist
+        '((t display-buffer-same-window)))
+#+end_src
+
+* Common Lisp
+
+#+begin_src emacs-lisp
+  (use-package slime
+    :config
+    (add-to-list
+     'slime-lisp-implementations
+     `(sbcl ("sbcl"
+  	   "--noinform"
+  	   "--core" ,(concat (expand-file-name user-emacs-directory)
+  			     "sbcl-slime.core")
+  	   "--dynamic-space-size" "2048"))))
+#+end_src 
+
+** core image
+
+#+begin_src lisp :tangle sbcl-make-core.lisp
+#!/usr/bin/env -S sbcl --dynamic-space-size 2048 --script
+
+(mapc 'require '(sb-bsd-sockets sb-posix sb-introspect sb-cltl2 asdf uiop))
+
+#+darwin(setf (uiop:getenv "CPATH") "/opt/homebrew/include:$CPATH")
+
+#+freebsd(sb-alien:load-shared-object #P"/usr/local/lib/libgit2.so")
+
+(load #P"~/quicklisp/setup.lisp")
+
+(mapc 'ql:quickload
+      '(:ACCESS
+	:ALEXANDRIA
+	:BORDEAUX-THREADS
+	:CFFI
+	:CL-AUTOWRAP
+	:CL-CSV
+	:CL-GIT
+	:CL-YAML
+	:CLACK
+	:CLINGON
+	:COM.INUOE.JZON
+	:CXML
+	:DEXADOR
+	:FIVEAM
+	:FSET
+	:HUNCHENTOOT
+	:IRONCLAD
+	:KEBAB
+	:LOCAL-TIME
+	:LOG4CL
+	:LOG4CL.LOG4SLIME
+	:LPARALLEL
+	:LTK
+	:NODGUI-LITE
+	:PARENSCRIPT
+	:POSTMODERN
+	:SERAPEUM
+	:SLITE
+	:STR
+	:SYCAMORE
+	:TRANSDUCERS
+	:TRIVIA
+	:TRIVIAL-DOWNLOAD
+	:TUITION
+	:ZIP))
+
+#+darwin
+(mapc 'ql:quickload
+	'(:CL-GLFW3
+	  :CL-GLFW3-EXAMPLES
+	  :CL-OPENGL
+	  :GLFW
+	  :SDL3/TESTS))
+
+(log4cl.log4slime:install :force t)
+
+(save-lisp-and-die #P"~/.emacs.d/sbcl-slime.core")
+
+#+end_src
+
+** now run
+
+#+begin_src shell
+  chmod +x sbcl-make-core.lisp
+  ./sbcl-make-core.lisp | col -bx
+#+end_src
+
+* <<Finishing>>Finishing
 
 ** Starting server
 
@@ -172,3 +355,11 @@ Dark one, because it doesn't cause pain to my eyes.
      ;;; config.el ends here
    #+end_src
 
+  
+* Wrap column
+  Wrap at 79 lines
+
+  #+begin_src emacs-lisp
+    (setq fill-column 79)
+    (setq-default auto-fill-function 'do-auto-fill)
+  #+end_src

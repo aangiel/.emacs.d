@@ -4,3 +4,4 @@
 !early-init.el
 !make-core-image.lisp
 !sanemacs.el
+!config.org
