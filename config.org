@@ -263,11 +263,7 @@ in current window. That's probably the easiest way to deal with anything.
     :config
     (add-to-list
      'slime-lisp-implementations
-     `(sbcl ("sbcl"
-  	   "--noinform"
-  	   "--core" ,(concat (expand-file-name user-emacs-directory)
-  			     "sbcl-slime.core")
-  	   "--dynamic-space-size" "2048"))))
+     `(sbcl ("sbcl"))))
 #+end_src 
 
 ** core image
@@ -341,6 +337,34 @@ in current window. That's probably the easiest way to deal with anything.
   ./sbcl-make-core.lisp | col -bx
 #+end_src
 
+* Wrap column
+  Wrap at 79 lines
+
+  #+begin_src emacs-lisp
+    (setq fill-column 79)
+    (setq-default auto-fill-function 'do-auto-fill)
+  #+end_src
+
+
+* Electric pair
+
+#+begin_src emacs-lisp
+  (add-hook 'prog-mode-hook 'electric-pair-mode)
+  (add-hook 'org-mode-hook 'electric-pair-mode)
+#+end_src
+
+* gls
+
+#+begin_src emacs-lisp
+  (let ((gls (executable-find "gls")))
+   (setq insert-directory-program (or gls insert-directory-program))
+   (setq dired-listing-switches
+  	 (if (and (not gls)
+  		  (eq system-type 'darwin))
+  	     "-lahF -D%FT%R"
+  	   "-lahG --time-style=long-iso --group-directories-first")))
+#+end_src
+
 * <<Finishing>>Finishing
 
 ** Starting server
@@ -356,10 +380,24 @@ in current window. That's probably the easiest way to deal with anything.
    #+end_src
 
   
-* Wrap column
-  Wrap at 79 lines
+* auto-save -> /tmp
 
-  #+begin_src emacs-lisp
-    (setq fill-column 79)
-    (setq-default auto-fill-function 'do-auto-fill)
-  #+end_src
+#+begin_src emacs-lisp
+;;; Put Emacs auto-save and backup files to /tmp/ or C:/Temp/
+(defconst emacs-tmp-dir (expand-file-name (format "emacs%d" (user-uid)) temporary-file-directory))
+(setq
+   backup-by-copying t                                        ; Avoid symlinks
+   delete-old-versions t
+   kept-new-versions 6
+   kept-old-versions 2
+   version-control t
+   auto-save-list-file-prefix emacs-tmp-dir
+   auto-save-file-name-transforms `((".*" ,emacs-tmp-dir t))  ; Change autosave dir to tmp
+   backup-directory-alist `((".*" . ,emacs-tmp-dir)))
+#+end_src
+
+*** lockfiles                                                      :sanemacs:
+#+begin_src emacs-lisp
+;;; Lockfiles unfortunately cause more pain than benefit
+(setq create-lockfiles nil)
+#+end_src
